@@ -1,0 +1,81 @@
+{
+  "tool": {
+    "name": "demo_list_objects",
+    "description": "Demo: list invented objects by name pattern or group.",
+    "category": "Demo",
+    "version": "1.0.0",
+    "program": "ZMOCK_DEMO_LIST",
+    "parameters": [
+      {
+        "name": "pattern",
+        "type": "string",
+        "required": false,
+        "description": "Name pattern, for example DEMO*"
+      },
+      {
+        "name": "group",
+        "type": "string",
+        "required": false,
+        "description": "Group name"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": false,
+        "description": "Kind of object"
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "required": false,
+        "description": "Maximum number of results"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "match": {
+        "pattern": "DEMO*"
+      },
+      "result": [
+        {
+          "kind": "table",
+          "name": "DEMO_ITEMS_LITE",
+          "group": "ZMOCK"
+        },
+        {
+          "kind": "program",
+          "name": "ZMOCK_HELLO",
+          "group": "ZMOCK"
+        },
+        {
+          "kind": "class",
+          "name": "ZCL_MOCK_DEMO",
+          "group": "ZMOCK"
+        }
+      ]
+    },
+    {
+      "match": {
+        "group": "ZMOCK"
+      },
+      "result": [
+        {
+          "kind": "table",
+          "name": "DEMO_ITEMS_LITE",
+          "group": "ZMOCK"
+        },
+        {
+          "kind": "program",
+          "name": "ZMOCK_HELLO",
+          "group": "ZMOCK"
+        },
+        {
+          "kind": "class",
+          "name": "ZCL_MOCK_DEMO",
+          "group": "ZMOCK"
+        }
+      ]
+    }
+  ]
+}

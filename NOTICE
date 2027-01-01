@@ -1,0 +1,12 @@
+sapf-cli and sapf-mcp-server
+Copyright 2025-2026 Muhammad Ilyas
+
+This product includes software developed by third parties; see
+THIRD_PARTY_NOTICES.
+
+SAP, SAP S/4HANA and other SAP products are trademarks or registered trademarks of SAP SE. This project is independent and not affiliated with or endorsed by SAP.
+
+This repository does not contain the SAP NetWeaver RFC SDK, and the Apache
+License 2.0 of this repository does not apply to it. To use RFC connectivity
+you download the SDK from SAP yourself, under SAP's terms (see
+docs/install-sdk.md).

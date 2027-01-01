@@ -1,0 +1,50 @@
+{
+  "tool": {
+    "name": "demo_lookup",
+    "description": "Demo: read rows from one invented table with a minimal interface (DEMO_COMPANIES).",
+    "category": "Demo",
+    "version": "1.0.0",
+    "program": "ZMOCK_DEMO_LOOKUP",
+    "parameters": [
+      {
+        "name": "table",
+        "type": "string",
+        "required": true,
+        "description": "Name of the demo table"
+      },
+      {
+        "name": "filter",
+        "type": "string",
+        "required": false,
+        "description": "Row filter (ignored by the mock)"
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "description": "Maximum number of rows to return"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "match": {
+        "table": "DEMO_COMPANIES"
+      },
+      "result": [
+        {
+          "id": "1000",
+          "name": "Example Company A"
+        },
+        {
+          "id": "2000",
+          "name": "Example Company B"
+        },
+        {
+          "id": "3000",
+          "name": "Example Company C"
+        }
+      ]
+    }
+  ]
+}

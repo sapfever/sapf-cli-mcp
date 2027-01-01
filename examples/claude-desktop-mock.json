@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sapf-mock": {
+      "command": "/absolute/path/to/sapf-cli-mcp/build/sapf-mcp-server",
+      "args": ["-mock"]
+    }
+  }
+}

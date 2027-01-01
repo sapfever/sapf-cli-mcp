@@ -1,0 +1,10 @@
+{{define "objects"}}| # | Object | Kind | Lines | SHA-256 (first 12) | Source |
+|---|---|---|---|---|---|
+{{range $i, $o := .Objects}}| {{inc $i}} | `{{$o.Name}}` | {{$o.Kind}} | {{$o.Lines}} | `{{short $o.SHA256}}` | `sapf-cli docs source {{$o.Key}}` |
+{{end}}{{end}}
+
+{{define "source-note"}}The exact source of every object is built into sapf-cli. Print it with `sapf-cli docs source <OBJECT>` (add `--list` to see all keys) and paste it into the SAP tool named in the step. The text is the same text `sapf-cli install` deploys, so a manual install and an automatic install give identical objects. For a copy-friendly stream use `sapf-cli docs source <OBJECT> > file.abap`.{{end}}
+
+{{define "tools-note"}}## Tools
+
+This installation contains the framework only. Tools are not part of it: free tools are downloaded from the SAPF store, and tool classes or programs of your own are created with `sapf-cli tool init` and `sapf-cli tool create`.{{end}}

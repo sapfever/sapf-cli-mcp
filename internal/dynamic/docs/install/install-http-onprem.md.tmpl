@@ -1,0 +1,77 @@
+# Install the SAP backend over HTTP, on-premise (manual)
+
+For S/4HANA on-premise, SAP S/4HANA Cloud Private Edition (marketed as SAP Cloud ERP Private) and ABAP 7.40 or later. {{len .Objects}} objects plus one ICF service node. This is the manual version of `sapf-cli install --transport http`; the command creates the objects and then prints the SICF steps below, because the service node is created by hand. Use `install-http-public` for S/4HANA Cloud Public Edition and `install-rfc` for RFC.
+
+The HTTP transport runs class tools (`ZCL_SF_<NAME>`, implementing `ZIF_SAPFEVER_TOOL`) only. Program tools stay on RFC. The HTTP service has two operations: `handshake` (identity and capabilities) and `execute` (run a class tool). Tools are created and changed by the client over ADT, not through this service.
+
+{{template "source-note" .}}
+
+## What you install
+
+{{template "objects" .}}
+The first two may already exist: every system that has the RFC install has them. Skip a step when its object exists and is active. They are shared with the RFC install: do not delete them later.
+
+## Prerequisites
+
+- ICF is active, and HTTPS is reachable from where sapf-cli runs.
+- A developer user to create the objects and the service node. If you set a SAP Authorization value on the node (step 6), someone who can assign an S_ICF role (PFCG).
+- ABAP 7.40 or later (the runner uses string templates, `ESCAPE( ... FORMAT )`, `CAST` and run-time type information).
+- No RFC authorisation is needed: the handler makes no RFC call.
+- Only if your system redirects to a SAML login: add `saml2=disabled` and `sap-client=<client>` to the system's `query_params`. Most systems do not need it (a plain 401 without credentials means no redirect).
+- For tools created later from the client: `/sap/bc/adt` active and a developer user in the sapf-cli configuration. This is not needed for the install itself.
+
+Or run the automatic install: `sapf-cli install --transport http --url https://<host>:<port> --user <user> --password <password> --package <package>`. It creates steps 1 to 5 over ADT, prints the SICF steps and exits with code 3 until the node exists; run it again after you created the node and it proves the service with a handshake. Use `https://`: the node requires SSL.
+
+## Steps
+
+1. **`ZMCP_PARAM`** (SE11 or ADT, structure). Skip if it exists. Otherwise create it from `sapf-cli docs source ZMCP_PARAM` (NAME CHAR30, VALUE STRINGVAL). Activate.
+2. **`ZTT_ZMCP_PARAMS`** (SE11 or ADT, table type). Skip if it exists. Line type = the structure `ZMCP_PARAM` (a structure, not a reference), standard table. `sapf-cli docs source ZTT_ZMCP_PARAMS` prints the settings. Activate and confirm the line type.
+3. **`ZIF_SAPFEVER_TOOL`** (ADT, interface). Paste `sapf-cli docs source ZIF_SAPFEVER_TOOL`, activate. It is the contract of a class tool, called by the name `ZIF_SAPFEVER_TOOL~EXECUTE`.
+4. **`ZCL_SAPFEVER_TOOL_RUNNER`** (ADT, global class, final, public). Paste `sapf-cli docs source ZCL_SAPFEVER_TOOL_RUNNER`, activate. It holds the wire rules: the `ZCL_SF_*` name gate, the check that the class implements the interface, the dynamic call and the JSON output. Needs step 3 active.
+5. **`ZCL_SAPFEVER_MCP_HTTP`** (ADT, global class, the ICF handler). Paste `sapf-cli docs source ZCL_SAPFEVER_MCP_HTTP`, activate. Needs step 4 active. Steps 3 to 5 can be activated in one call.
+6. **ICF service node `ZSAPFEVER_MCP`** (SICF). The installer does not create it.
+   1. Transaction SICF, Execute.
+   2. Go to the node `default_host` > `sap`.
+   3. Right-click, New Sub-Element. Name `ZSAPFEVER_MCP` (13 characters; the limit is 15). Type Independent Service. Description "SAPFEVER HTTP backend". The service URL is then `<base_url>/sap/zsapfever_mcp`.
+   4. Handler List tab: `ZCL_SAPFEVER_MCP_HTTP`.
+   5. Service Data tab, Security Requirement: SSL, so the node rejects plain HTTP and Basic credentials never travel in clear text.
+   6. Logon Data tab: Required with Logon Procedure. Keep only Basic Authentication in the procedure list (remove the SAP logon ticket and SPNEGO entries that SICF adds by default). Do not store a user. Leave SAML, client certificate and client fields empty.
+   7. Service Data tab, SAP Authorization: optional, empty by default. To limit who can call the service, enter a value (for example `ZSAPFMCP`) and give the intended users a role with S_ICF (`ICF_FIELD = SERVICE`, `ICF_VALUE = ZSAPFMCP`). Recommended for production systems.
+   8. Save. On a customer system use a transportable package (`$TMP` nodes cannot be transported). Right-click the node, Activate Service. The node must be active.
+   9. An ICF node is cross-client: every client of the system can reach it. Without a SAP Authorization value any user who can log on to a client can call the service (each call runs with that user's own authorisations). Deactivate the node when it is not in use.
+   10. Alternative location: create the node under `default_host` > `sap` > `bc` > `http` > `sap`; the service is then `<base_url>/sap/bc/http/sap/zsapfever_mcp`. Create it in one place only: the client tries both paths.
+
+## Verify
+
+1. The handshake is the only proof. As a user who can log on to the client:
+   ```
+   curl -s -X POST -u <user> -H 'Content-Type: application/json' \
+     -d '{"op":"handshake","protocol_version":1}' \
+     '<base_url>/sap/zsapfever_mcp?sap-client=<client>'
+   ```
+   Pass: HTTP 200 and JSON with `"success":true`, `protocol_version`, `"system_type":"onprem"` and the expected `sid` and `client`. Also expected: HTTP 401 without credentials, and HTTP 403 for a user without the S_ICF role when a SAP Authorization value is set.
+2. Or re-run `sapf-cli install --transport http ...`: it ends with `Handshake OK: <SID> client <client> (<type>, protocol <n>)` and exit code 0.
+3. Add the system to the configuration with `base_url` only (and `query_params` if needed): `sapf-cli system-info --system <NAME>` then reads the same handshake through the normal connection path.
+
+## Common errors and fixes
+
+| Symptom | Cause and fix |
+|---|---|
+| 404 HTML | The node or the handler is missing or inactive. Check step 6 and the handler list. |
+| 401 with credentials | User or password is wrong, or the client is wrong (`sap-client`). |
+| 403 | The user lacks the S_ICF role (when a SAP Authorization value is set), or the node requires SSL and you used `http://`. |
+| A redirect to a login page | The system uses SAML: add `saml2=disabled` to `query_params`. |
+| `no SAPFEVER HTTP service` | sapf-cli got no valid handshake at that URL: wrong `base_url`, node inactive, or the node is at the other location. |
+| `Update the backend` | The service is older than this sapf-cli supports. Re-run the install (or paste the current sources). |
+| 500 HTML | A dump in a tool or handler. Read ST22. A class that raises a classic exception inside the runner is the usual cause. |
+| Activation errors | Activate in order (steps 1 to 5). Steps 3 to 5 can be activated together. |
+
+## Limits
+
+HTTP runs class tools only. Existing program tools stay on RFC until they are ported to classes. The runner enforces request and response size limits itself, but ICM or a proxy may reject earlier; the processing time limit (often 60 s) does not exist over RFC.
+
+{{template "tools-note" .}}
+
+## Uninstall
+
+There is no uninstall command (`sapf-cli install --force` deletes the runner and the handler and builds them again, for repair; it makes every HTTP call to the system fail meanwhile, in all clients). By hand: deactivate or delete the SICF node, then delete `ZCL_SAPFEVER_MCP_HTTP` and `ZCL_SAPFEVER_TOOL_RUNNER`. Keep `ZIF_SAPFEVER_TOOL`, `ZTT_ZMCP_PARAMS` and `ZMCP_PARAM` while any class tool or the RFC install uses them.

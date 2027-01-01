@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: Apache-2.0
+# CI for GitHub-HOSTED runners. No SAP NW RFC SDK exists on these runners, so everything runs with `-tags nosdk`
+# and mock mode. No secrets are used; fork PRs work. Third-party actions are pinned by commit SHA.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GOFLAGS: -mod=readonly
+  CGO_ENABLED: "0"
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"; if [ -n "$out" ]; then echo "gofmt needed (files listed, no content):"; echo "$out"; exit 1; fi
+      - name: go vet (nosdk)
+        run: go vet -tags nosdk ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags nosdk ./...
+      - name: go mod tidy is clean
+        run: go mod tidy && git diff --exit-code go.mod go.sum
+  test:
+    # independent of lint on purpose: a red lint must never hide test results
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - name: build (nosdk)
+        run: go build -tags nosdk ./...
+      - name: test (nosdk, mock mode, empty HOME)
+        shell: bash
+        run: |
+          export HOME="$(mktemp -d)"; export USERPROFILE="$HOME"
+          unset SAPNWRFC_HOME
+          go test -tags nosdk -count=1 ./...
+      - name: test -race (linux only)
+        if: matrix.os == 'ubuntu-latest'
+        env: { CGO_ENABLED: "1" }
+        run: go test -race -tags nosdk -count=1 ./...
+  gates:
+    # Secret scan, hygiene and licence gates. The PRIVATE denylist is not available on fork PRs (no secrets); there the
+    # generic public subset runs and the gate reports it as such. The release and pre-public gate REQUIRE the private list.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - name: install scanners (pinned versions)
+        run: |
+          set -euo pipefail
+          GL=8.30.1
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GL}/gitleaks_${GL}_linux_x64.tar.gz" -o gl.tgz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
+          TH=3.101.0
+          curl -sSfL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TH}/trufflehog_${TH}_linux_amd64.tar.gz" -o th.tgz
+          echo "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67  th.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks && tar -xzf th.tgz trufflehog && sudo install gitleaks trufflehog /usr/local/bin/ && rm -f gl.tgz th.tgz gitleaks trufflehog
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install github.com/google/go-licenses/v2@v2.0.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: run gates
+        env:
+          SAPF_GATES_DENYLIST: ${{ secrets.SAPF_GATES_DENYLIST }}   # optional; empty on forks
+        run: |
+          # Exit 3 = nothing failed but a check did not run. On ci.yml that is only tolerated (as a visible WARNING) when the sole
+          # missing input is the private denylist (secret not set, e.g. fork PRs). Exit 1, or any other NOT RUN item, stays a failure.
+          # release.yml and nightly-history-scan.yml set GATES_REQUIRE_PRIVATE=1 and therefore fail without the secret.
+          set +e
+          scripts/gates/run-all.sh | tee gates.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            others="$(awk '/^NOT RUN \(missing/{f=1;next} /^NOT RUN BY DESIGN|^full list/{f=0} f && /^NOTRUN/{print $2}' gates.log | grep -vx 'private-denylist' || true)"
+            if [ -z "$others" ]; then
+              msg="Gates found 0 failures, but the PRIVATE denylist was not applied (secret SAPF_GATES_DENYLIST not available). Only the generic public rules ran. This is NOT sufficient for a release; release and nightly workflows require the secret."
+              echo "::warning title=Gates incomplete: private denylist not applied::$msg"
+              { echo "### Gates: incomplete (warning)"; echo; echo "$msg"; echo; echo "By-design not-run items (SDK variant) are listed in the log."; } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::error title=Gates incomplete::other checks did not run: $others"
+            exit 1
+          fi
+          exit "$rc"
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags nosdk ./...
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-2.0-only, GPL-3.0-only, AGPL-3.0-only, LGPL-2.1-only, LGPL-3.0-only, SSPL-1.0, BUSL-1.1

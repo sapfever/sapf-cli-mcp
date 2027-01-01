@@ -1,0 +1,30 @@
+# Reviewed exceptions. Format (TAB separated): GATE TYPE path-ERE reason reviewer      ('*' wildcard for GATE/TYPE)
+# Every entry needs a reason and a named reviewer (Rex + Priya per release checklist).
+# Sentinel test values must be obviously fake. Gates: secrets, denylist, hygiene, licence.
+# (empty on purpose: the baseline is zero)
+# Documented exceptions expected, to add only after review:
+
+
+
+# Approved by the owner 2026-12-31 ('go with recommended'); reviewer recorded as owner until Priya signs.
+hygiene	GO_EMBED_REVIEW	^internal/(backend/(common|rfc|http|http/public)/embed\.go|dynamic/docs/(embed|install)\.go|mock/fixtures\.go)$	embeds are the manifest-listed framework ABAP, the integrated docs and the synthetic mock fixtures	owner
+hygiene	ABAP_SOURCE_TEXT	^internal/(sapfmcp/builtin_tools|dynamic/templates/(shared_template|validation_guidance)|sapfcli/update_template)\.go$	authoring skeleton strings: help for tool create and the sap_create_tool description show the placeholder contract; not tool sources	owner
+hygiene	ABAP_SOURCE_TEXT	^internal/installer/rfc_test\.go$	one line of fake ABAP in an installer test fixture	owner
+hygiene	RETIRED_RAP_ODATA_XCO_TERM	^internal/backend/http/public/ZCL_SAPFEVER_MCP_HTTP_PUB\.abap$	Public Edition handler calls the released XCO API; manifest-listed framework file	owner
+hygiene	RETIRED_RAP_ODATA_XCO_TERM	^internal/dynamic/docs/(docs_stale_terms|install)_test\.go$	tests list the retired terms they assert are absent from docs	owner
+hygiene	RETIRED_FEATURE_TERM	^internal/dynamic/docs/install_test\.go$	stale-term test patterns	owner
+hygiene	REMOTE_MCP_TERM	^internal/dynamic/docs/install_test\.go$	test asserts no remote-MCP wording in docs; no listener in non-test code	owner
+secrets	SAP_SDK_REF	^(\.gitignore|README\.md|docs/install-sdk\.md|scripts/check-sdk\.(sh|ps1))$	names sapnwrfc.h etc. as the USER-SUPPLIED SDK; no SDK content present	owner
+history	SAP_SDK_REF	^(\.gitignore|README\.md|docs/install-sdk\.md|scripts/check-sdk\.(sh|ps1))$	same lines seen through the single commit	owner
+secrets	EMAIL_ADDRESS	^THIRD_PARTY_NOTICES$	email addresses inside upstream licence texts	owner
+secrets	LITERAL_CREDENTIAL	^internal/sap/httpconn/conn_test\.go$	obviously fake sentinels proving the client redacts query params	owner
+history	LITERAL_CREDENTIAL	^internal/sap/httpconn/conn_test\.go$	same	owner
+secrets	USER_PATH	^internal/dynamic/docs/install_test\.go$	regex in a test asserting docs contain no user paths	owner
+history	USER_PATH	^internal/dynamic/docs/install_test\.go$	same, single commit	owner
+denylist	DENY_ONEDRIVE	^internal/dynamic/docs/install_test\.go$	stale-term test regexes name the words they forbid in docs	owner
+denylist	DENY_SAPF_DASHBOARD	^README\.md$	same sentence (rule renumbered)	owner
+history	DENY_ONEDRIVE	^internal/dynamic/docs/install_test\.go$	stale-term test regex, seen through the single commit	owner
+history	DENY_SAPF_DASHBOARD	^README\.md$	the SAPF-Dashboard sentence, seen through the single commit	owner
+
+denylist	DENY_SAPFEVER_APP_URL	^(CHANGELOG\.md|README\.md|SECURITY\.md|internal/sapfcli/store\.go|internal/sapfcli/store_auth\.go|internal/sapfcli/store_safety\.go|internal/sapfcli/store_safety_test\.go)$	owner-approved default store URL (public site)	owner
+history	DENY_SAPFEVER_APP_URL	^(CHANGELOG\.md|README\.md|SECURITY\.md|internal/sapfcli/store\.go|internal/sapfcli/store_auth\.go|internal/sapfcli/store_safety\.go|internal/sapfcli/store_safety_test\.go)$	owner-approved default store URL (public site)	owner

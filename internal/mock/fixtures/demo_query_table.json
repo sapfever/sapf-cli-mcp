@@ -1,0 +1,119 @@
+{
+  "tool": {
+    "name": "demo_query_table",
+    "description": "Demo: read rows from an invented table (DEMO_CLIENTS, DEMO_COMPANIES, DEMO_ITEMS).",
+    "category": "Demo",
+    "version": "1.0.0",
+    "program": "ZMOCK_DEMO_TABLE",
+    "parameters": [
+      {
+        "name": "table",
+        "type": "string",
+        "required": true,
+        "description": "Name of the demo table"
+      },
+      {
+        "name": "filter",
+        "type": "string",
+        "required": false,
+        "description": "Row filter (ignored by the mock)"
+      },
+      {
+        "name": "columns",
+        "type": "string",
+        "required": false,
+        "description": "Comma separated column list (ignored by the mock)"
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "required": false,
+        "description": "Maximum number of rows to return"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "match": {
+        "table": "DEMO_CLIENTS"
+      },
+      "result": [
+        {
+          "id": "000",
+          "name": "Demo client 000",
+          "city": "Exampleville",
+          "currency": "EUR"
+        },
+        {
+          "id": "001",
+          "name": "Demo client 001",
+          "city": "Exampleville",
+          "currency": "EUR"
+        },
+        {
+          "id": "100",
+          "name": "Demo client 100",
+          "city": "Sampletown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "match": {
+        "table": "DEMO_COMPANIES"
+      },
+      "result": [
+        {
+          "id": "1000",
+          "name": "Example Company A",
+          "city": "Exampleville",
+          "currency": "EUR"
+        },
+        {
+          "id": "2000",
+          "name": "Example Company B",
+          "city": "Sampletown",
+          "currency": "USD"
+        },
+        {
+          "id": "3000",
+          "name": "Example Company C",
+          "city": "Testburg",
+          "currency": "GBP"
+        }
+      ]
+    },
+    {
+      "match": {
+        "table": "DEMO_ITEMS"
+      },
+      "result": [
+        {
+          "id": "ITEM-0001",
+          "group": "A",
+          "unit": "PC"
+        },
+        {
+          "id": "ITEM-0002",
+          "group": "B",
+          "unit": "KG"
+        },
+        {
+          "id": "ITEM-0003",
+          "group": "B",
+          "unit": "L"
+        },
+        {
+          "id": "ITEM-0004",
+          "group": "A",
+          "unit": "PC"
+        },
+        {
+          "id": "ITEM-0005",
+          "group": "C",
+          "unit": "PC"
+        }
+      ]
+    }
+  ]
+}

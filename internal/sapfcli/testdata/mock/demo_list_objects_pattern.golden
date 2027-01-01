@@ -1,0 +1,4 @@
+group	kind	name
+ZMOCK	table	DEMO_ITEMS_LITE
+ZMOCK	program	ZMOCK_HELLO
+ZMOCK	class	ZCL_MOCK_DEMO

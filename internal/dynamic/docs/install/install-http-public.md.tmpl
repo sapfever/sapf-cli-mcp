@@ -1,0 +1,73 @@
+# Install the SAP backend over HTTP, S/4HANA Cloud Public Edition (manual)
+
+For SAP S/4HANA Cloud Public Edition (part of SAP Cloud ERP) tenants. Public Edition has no RFC: the HTTP service is the only transport. The backend is **never installed by `sapf-cli install`** (the command refuses `*.s4hana.cloud.sap` hosts): a developer creates the objects by hand in ADT, in ABAP for Cloud Development. {{len .Objects}} objects, one HTTP service, one communication scenario, one communication system and one communication arrangement.
+
+On Public Edition, sapf-cli runs class tools through the HTTP service (`handshake`, `execute`) with a communication user. It does not write classes there: `sapf-cli tool create`, `update`, `validate` and `delete` are refused (`PUBLIC_MANUAL_DEPLOY`). A developer deploys each tool class in ADT, then registers it with `sapf-cli tool import`.
+
+{{template "source-note" .}}
+
+## What you create
+
+{{template "objects" .}}
+Never create the RFC-only objects here (see `install-rfc`): they use classic ABAP that ABAP for Cloud Development does not allow. Use the Public definition of `ZMCP_PARAM` (key `ZMCP_PARAM_PUBLIC`): the on-premise definition uses a data element that is not released on Public Edition, and a stand-in such as `char256` truncates every value at 256 characters.
+
+## Prerequisites
+
+- An ADT project on the development tenant, and a developer role based on SAP_BR_DEVELOPER.
+- An administrator for the Fiori launchpad of the tenant (communication systems and arrangements).
+- A package: a transportable software component by default (so tools reach test and production by transport). `ZLOCAL` only for a quick trial.
+- Keep every ABAP source line under 255 characters in ADT.
+- sapf-cli connects with a **communication user** (user name and password, inbound). It runs tools and reads the handshake. It cannot create classes (SAP refuses S_DEVELOP for communication users), so do not add it. Developer authoring happens in ADT with your own user.
+
+## Steps
+
+In ADT, development client:
+
+1. **`ZMCP_PARAM`** (structure, Public definition). Create it from `sapf-cli docs source ZMCP_PARAM_PUBLIC` (NAME `abap.char(30)`, VALUE `abap.string(0)`), annotation spelling `@AbapCatalog.enhancement.category`. Replace an existing `char256` version. Activate.
+2. **`ZTT_ZMCP_PARAMS`** (table type). Line type = the structure `ZMCP_PARAM` (a structure, not a reference), standard table, default key. If tools later report "REF TO ZMCP_PARAM is not a structure", the line type is a reference: fix it. Settings: `sapf-cli docs source ZTT_ZMCP_PARAMS`.
+3. **`ZIF_SAPFEVER_TOOL`** (interface). Paste `sapf-cli docs source ZIF_SAPFEVER_TOOL`, activate. It uses the released structure `BAPIRET2`. If a future release refuses it, replace the `TYPES tt_messages TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.` line by a local structure with the same components and built-in types.
+4. **`ZCL_SAPFEVER_TOOL_RUNNER`** (global class). Paste `sapf-cli docs source ZCL_SAPFEVER_TOOL_RUNNER`, activate. Needs step 3 active. It is the same source as on-premise.
+5. **`ZCL_SAPFEVER_MCP_HTTP_PUB`** (global class, `IF_HTTP_SERVICE_EXTENSION`). Paste `sapf-cli docs source ZCL_SAPFEVER_MCP_HTTP_PUB`, activate. Needs step 4 active.
+6. **HTTP service `ZSAPFEVER_MCP`** (ADT: New > Other Repository Object > HTTP Service). The name must be exactly this: on a Public host the client calls `/sap/bc/http/sap/zsapfever_mcp`. Handler class `ZCL_SAPFEVER_MCP_HTTP_PUB`. If ADT generates a skeleton handler class or replaces the step 5 class, open it, paste the step 5 source over it again and activate. Then activate the HTTP service.
+7. **Communication scenario** (ADT: New > Other Repository Object > Communication Scenario), for example `ZSAPFEVER_MCP_CS`, same package. Inbound tab: Add > Browse, pick `ZSAPFEVER_MCP_HTTP` (the inbound service generated for the HTTP service; it cannot be typed). Leave the authorisations as proposed. Save, then Publish Locally.
+
+In the Fiori launchpad, administration client:
+
+8. **Communication system**: Communication Systems > New. Any system ID (for example `ZSAPFEVER_MCP_SYS`), host name `dummy` (the host is only used for outbound calls). Under Users for Inbound Communication add a new user with authentication method User name and password; use Propose password. Store the password outside any repository: it is the SAP login of sapf-cli. Save.
+9. **Communication arrangement**: Communication Arrangements > New. Scenario from step 7, communication system from step 8. Save. Copy the service URL under Inbound Services (it has the form `https://<tenant>-api.s4hana.cloud.sap/sap/bc/http/sap/zsapfever_mcp?sap-client=<client>`); use the URL shown, do not assemble it by hand.
+10. **Configure sapf-cli**: `base_url` = scheme and host only, for example `https://<tenant>-api.s4hana.cloud.sap` (no path); `query_params` = `{"sap-client":"<client>"}`; `user` and `pass` = the communication user. No `host` and `sysnr`.
+
+## Verify
+
+1. The handshake, as the communication user, against the service URL of the arrangement:
+   ```
+   curl -s -X POST -u <communication_user> -H 'Content-Type: application/json' \
+     -d '{"op":"handshake","protocol_version":1}' \
+     '<base_url>/sap/bc/http/sap/zsapfever_mcp?sap-client=<client>'
+   ```
+   Pass: HTTP 200 and JSON with `"success":true`, `"system_type":"public"` and the tenant fields filled. `tool_classes` lists the `ZCL_SF_*` classes that implement the interface; it is empty until tool classes exist.
+2. `sapf-cli system-info --system <NAME>` performs the same handshake through the normal connection path.
+
+## Common errors and fixes
+
+| Symptom | Cause and fix |
+|---|---|
+| 401 | The communication user or its password is wrong. |
+| 403 | The user is not authorised for the service: check the communication arrangement. |
+| 404 | The HTTP service is not named `ZSAPFEVER_MCP`, or the scenario is not published or has no arrangement. |
+| Activation: "REF TO ZMCP_PARAM is not a structure" | Step 2: the line type must be the structure. |
+| Truncated values | `ZMCP_PARAM` still has the `char256` version: apply step 1. |
+| `sapf-cli tool create` is refused | Expected on Public Edition. Deploy the class in ADT, then `sapf-cli tool import <name> --system <NAME> --template-file <file>`. |
+
+## Limits
+
+- The communication user runs tools; it cannot create classes. sapf-cli never writes classes on Public Edition.
+- Tool bodies may use released APIs and released CDS views only.
+- Test and production execution after a transport is not yet proven.
+- Authentication is HTTP Basic with a communication user. Developer sign-in through an identity provider (for example IAS-federated users with multi-factor authentication) is not used by sapf-cli.
+
+{{template "tools-note" .}}
+
+## Uninstall
+
+Delete the communication arrangement, the communication system and the communication scenario, then the HTTP service `ZSAPFEVER_MCP`, then `ZCL_SAPFEVER_MCP_HTTP_PUB` and `ZCL_SAPFEVER_TOOL_RUNNER`. Delete `ZIF_SAPFEVER_TOOL`, `ZTT_ZMCP_PARAMS` and `ZMCP_PARAM` only when no tool class uses them. Transport the deletions like any other change.

@@ -1,0 +1,44 @@
+# Build output
+/build/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Go
+go.work
+go.work.sum
+vendor/
+
+# SAP NW RFC SDK and other SAP-owned files: never commit them
+nwrfcsdk/
+nwrfc*/
+sapnwrfc*
+SIGNATURE.SMF
+libsapnwrfc*
+libsapucum*
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.pse
+*.jwt
+.sapfever-cli.json
+config/*.local.json
+
+# Logs, temp files, editors, OS
+*.log
+*.tmp
+*.bak
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+.claude/

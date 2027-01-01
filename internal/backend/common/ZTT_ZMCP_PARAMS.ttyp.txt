@@ -1,0 +1,9 @@
+* Table type ZTT_ZMCP_PARAMS (classic DDIC table type; no DDL source exists).
+* Shared by RFC and HTTP (on-prem/Private and Public). Create after ZMCP_PARAM.
+* These are the values internal/installer sends (tableTypeCreateXML, rfc.go).
+name:         ZTT_ZMCP_PARAMS
+description:  Table of ZMCP_PARAM
+rowType:      ZMCP_PARAM (dictionary type, structure)
+accessType:   standard table
+primaryKey:   standard key, non-unique
+secondaryKeys: none
