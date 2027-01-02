@@ -1,0 +1,14 @@
+@EndUserText.label : 'ZMCP_DATA_EXCHANGE'
+@AbapCatalog.enhancementCategory : #NOT_CLASSIFIED
+define structure zmcp_data_exchange {
+  msg_type      : char1;
+  msg_id        : char32;
+  command       : char100;
+  data          : char30k;
+  original_size : int4;
+  error_flag    : char1;
+  error_message : char255;
+  page_num      : int4;
+  total_pages   : int4;
+
+}

@@ -1,0 +1,17 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes: { value: "Do NOT paste passwords, tokens, hostnames of production systems or customer data. Security issues: see SECURITY.md (private reporting), not here." }
+  - type: input
+    attributes: { label: "sapf-cli version (`sapf-cli version`)" }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: Build, options: ["nosdk release binary", "built from source nosdk", "built from source with SAP NW RFC SDK"] }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: Mode, options: ["mock", "RFC", "HTTP transport"] }
+  - type: textarea
+    attributes: { label: "What happened, what did you expect, minimal steps (redacted)" }
+    validations: { required: true }

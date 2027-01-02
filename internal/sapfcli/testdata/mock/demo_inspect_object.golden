@@ -1,0 +1,31 @@
+{
+  "columns": [
+    {
+      "key": true,
+      "length": 3,
+      "name": "client",
+      "type": "text"
+    },
+    {
+      "key": true,
+      "length": 40,
+      "name": "id",
+      "type": "text"
+    },
+    {
+      "key": false,
+      "length": 4,
+      "name": "group",
+      "type": "text"
+    },
+    {
+      "key": false,
+      "length": 3,
+      "name": "unit",
+      "type": "text"
+    }
+  ],
+  "description": "Invented table for the mock fixtures",
+  "kind": "table",
+  "name": "DEMO_ITEMS_LITE"
+}

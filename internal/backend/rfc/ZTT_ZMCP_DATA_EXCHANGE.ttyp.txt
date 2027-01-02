@@ -1,0 +1,9 @@
+* Table type ZTT_ZMCP_DATA_EXCHANGE (classic DDIC table type; no DDL source exists).
+* RFC only. Create after ZMCP_DATA_EXCHANGE.
+* These are the values internal/installer sends (tableTypeCreateXML, rfc.go).
+name:         ZTT_ZMCP_DATA_EXCHANGE
+description:  Table of ZMCP_DATA_EXCHANGE
+rowType:      ZMCP_DATA_EXCHANGE (dictionary type, structure)
+accessType:   standard table
+primaryKey:   standard key, non-unique
+secondaryKeys: none

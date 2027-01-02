@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "sapf-http": {
+      "command": "/absolute/path/to/sapf-cli-mcp/build/sapf-mcp-server",
+      "args": ["-http-base-url", "https://sap-dev.example.com", "-system-id", "DEV", "-client", "100",
+               "-user", "MYUSER", "-pass", "MYPASSWORD"]
+    }
+  }
+}

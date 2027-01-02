@@ -1,0 +1,74 @@
+{
+  "tool": {
+    "name": "demo_inspect_object",
+    "description": "Demo: describe an invented object (DEMO_ITEMS_LITE).",
+    "category": "Demo",
+    "version": "1.0.0",
+    "program": "ZMOCK_DEMO_INSPECT",
+    "parameters": [
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "description": "Kind of object, for example table"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Object name"
+      },
+      {
+        "name": "include_columns",
+        "type": "boolean",
+        "required": false,
+        "description": "Include the column list"
+      },
+      {
+        "name": "include_related",
+        "type": "boolean",
+        "required": false,
+        "description": "Include related objects"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "match": {
+        "kind": "table",
+        "name": "DEMO_ITEMS_LITE"
+      },
+      "result": {
+        "kind": "table",
+        "name": "DEMO_ITEMS_LITE",
+        "description": "Invented table for the mock fixtures",
+        "columns": [
+          {
+            "name": "client",
+            "type": "text",
+            "length": 3,
+            "key": true
+          },
+          {
+            "name": "id",
+            "type": "text",
+            "length": 40,
+            "key": true
+          },
+          {
+            "name": "group",
+            "type": "text",
+            "length": 4,
+            "key": false
+          },
+          {
+            "name": "unit",
+            "type": "text",
+            "length": 3,
+            "key": false
+          }
+        ]
+      }
+    }
+  ]
+}

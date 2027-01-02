@@ -1,0 +1,24 @@
+@EndUserText.label : 'ZMCP_PAGING'
+@AbapCatalog.enhancementCategory : #NOT_CLASSIFIED
+@AbapCatalog.tableCategory : #TRANSPARENT
+@AbapCatalog.deliveryClass : #A
+@AbapCatalog.dataMaintenance : #LIMITED
+define table zmcp_paging {
+  key mandt     : mandt not null;
+  @EndUserText.label : 'GUID identifier'
+  key msg_id    : abap.char(32) not null;
+  @EndUserText.label : 'I=Input, O=Output'
+  key direction : abap.char(1) not null;
+  @EndUserText.label : 'Page number (1, 2, 3...)'
+  key page_num  : abap.numc(4) not null;
+  @EndUserText.label : 'Compressed page content'
+  page_data     : abap.string(30000);
+  timestamp     : timestampl;
+  @EndUserText.label : 'Total expected pages'
+  total_pages   : abap.numc(4);
+  @EndUserText.label : 'Command/context'
+  command       : abap.char(100);
+  @EndUserText.label : 'P=Partial, C=Complete, E=Error'
+  status        : abap.char(1);
+
+}

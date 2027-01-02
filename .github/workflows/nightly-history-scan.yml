@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Nightly full-history secret scan (gitleaks + trufflehog + regex + denylist), per the release plan.
+name: nightly-history-scan
+on:
+  schedule: [{ cron: "17 3 * * *" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - name: install gitleaks and trufflehog (pinned versions and sha256)
+        run: |
+          set -euo pipefail
+          GL=8.30.1; TH=3.101.0
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GL}/gitleaks_${GL}_linux_x64.tar.gz" -o gl.tgz
+          curl -sSfL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TH}/trufflehog_${TH}_linux_amd64.tar.gz" -o th.tgz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
+          echo "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67  th.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks; tar -xzf th.tgz trufflehog; rm -f gl.tgz th.tgz
+          sudo install gitleaks trufflehog /usr/local/bin/; rm -f gitleaks trufflehog
+      - env:
+          SAPF_GATES_DENYLIST: ${{ secrets.SAPF_GATES_DENYLIST }}
+          GATES_REQUIRE_PRIVATE: "1"
+          GATES_STRICT: "1"
+        run: scripts/gates/run-all.sh --skip-licence

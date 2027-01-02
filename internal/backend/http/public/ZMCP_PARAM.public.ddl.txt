@@ -1,0 +1,7 @@
+@EndUserText.label : 'ZMCP_PARAM'
+@AbapCatalog.enhancement.category : #NOT_CLASSIFIED
+define structure zmcp_param {
+  name  : abap.char(30);
+  value : abap.string(0);
+
+}

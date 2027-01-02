@@ -1,0 +1,15 @@
+# NAME<TAB>ERE (matched case-sensitively unless name ends with _CI). Output never shows matches.
+JWT	eyJ[A-Za-z0-9_-]{10,}\.eyJ
+PRIVATE_KEY_BLOCK	-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----
+PEM_BLOCK	-----BEGIN (CERTIFICATE|PUBLIC KEY|PGP PRIVATE KEY BLOCK)
+SAP_SDK_REF	SIGNATURE\.SMF|sapnwrfc\.h|sapucrfc\.h|sapdecf\.h|nwrfc[0-9]{3}P_[0-9]+
+AWS_KEY	AKIA[0-9A-Z]{16}
+GITHUB_TOKEN	gh[pousr]_[A-Za-z0-9]{30,}
+SLACK_TOKEN	xox[baprs]-[A-Za-z0-9-]{10,}
+ANTHROPIC_KEY	sk-ant-[A-Za-z0-9_-]{20,}
+OPENAI_KEY	sk-[A-Za-z0-9]{32,}
+BEARER_LITERAL	[Aa]uthorization["']?[:=] *["']?Bearer [A-Za-z0-9._-]{16,}
+LITERAL_CREDENTIAL	(password|passwd|secret|api[_-]?key|token)["']?[[:space:]]*[:=][[:space:]]*["'][^"'$<{%( ]{8,}["']
+USER_PATH	/Users/[A-Za-z0-9._-]+/|C:\\+Users\\+[A-Za-z0-9._-]+|OneDrive
+EMAIL_ADDRESS	[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}
+LICENSE_TOKEN_FIELD	(license[_-]?(key|token)|LICENSE_JWT)["']?[[:space:]]*[:=][[:space:]]*["']?[A-Za-z0-9._-]{24,}

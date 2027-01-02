@@ -1,0 +1,24 @@
+{
+  "systems": {
+    "RFC-DEV": {
+      "host": "sap.example.com",
+      "sysnr": "00",
+      "system_id": "DEV",
+      "client": "100",
+      "user": "MYUSER",
+      "pass": "CHANGE-ME",
+      "lang": "EN",
+      "description": "On-premise system over RFC"
+    },
+    "HTTP-DEV": {
+      "base_url": "https://sap-http.example.com",
+      "system_id": "QAS",
+      "client": "100",
+      "user": "MYUSER",
+      "pass": "CHANGE-ME",
+      "lang": "EN",
+      "description": "System over the HTTP service (base_url only)"
+    }
+  },
+  "default_system": "RFC-DEV"
+}

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Developer Certificate of Origin: every commit in a PR must carry a "Signed-off-by:" trailer (git commit -s).
+# Plain git, no third-party action, no token beyond the read-only default.
+name: dco
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: check sign-off on every non-merge commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u; bad=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            author="$(git log -1 --format='%an <%ae>' "$c")"
+            if ! git log -1 --format=%B "$c" | grep -qE '^Signed-off-by: .+ <[^>]+>$'; then
+              echo "::error::commit ${c:0:10} is missing a Signed-off-by line (author: $author). Use 'git commit -s' or 'git rebase --signoff'."; bad=1
+            fi
+          done
+          exit $bad

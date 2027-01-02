@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0
+# Release: builds `nosdk` binaries ONLY (no SAP SDK exists on hosted runners and the SDK must never be redistributed),
+# checksums and an SBOM, gates them, and uploads them as WORKFLOW ARTEFACTS.
+#
+# PUBLISHING IS DISABLED ON PURPOSE. Nothing is attached to a GitHub Release automatically. The `publish` job below is
+# guarded by the repository variable RELEASE_PUBLISH_ENABLED == 'true'; leave it unset until the owner has signed off the
+# release-gate checklist and made the decision to publish. Until then a maintainer downloads the artefacts and publishes by hand.
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:   # manual dry run on any ref (builds + gates, never publishes)
+permissions:
+  contents: read
+env:
+  CGO_ENABLED: "0"
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { goos: linux,   goarch: amd64 }
+          - { goos: linux,   goarch: arm64 }
+          - { goos: darwin,  goarch: amd64 }
+          - { goos: darwin,  goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - name: build
+        env: { GOOS: "${{ matrix.goos }}", GOARCH: "${{ matrix.goarch }}" }
+        shell: bash
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME}"; c="${GITHUB_SHA::12}"; ext=""; [ "$GOOS" = windows ] && ext=".exe"
+          mkdir -p dist
+          for bin in sapf-cli sapf-mcp-server; do
+            go build -trimpath -tags nosdk -ldflags "-s -w -X github.com/sapfever/sapf-cli-mcp/internal/version.Version=$v -X github.com/sapfever/sapf-cli-mcp/internal/version.Commit=$c -X github.com/sapfever/sapf-cli-mcp/internal/version.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" -o "dist/${bin}${ext}" "./cmd/${bin}"
+          done
+          name="sapf-cli-mcp_${v}_${GOOS}_${GOARCH}_nosdk"
+          cp LICENSE NOTICE dist/
+          if [ "$GOOS" = windows ]; then (cd dist && zip -q "../${name}.zip" ./*); else tar -C dist -czf "${name}.tar.gz" .; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bin-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            sapf-cli-mcp_*.tar.gz
+            sapf-cli-mcp_*.zip
+          if-no-files-found: error
+  finalize:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: { go-version-file: go.mod, cache: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: out, pattern: "bin-*", merge-multiple: true }
+      - name: checksums
+        working-directory: out
+        run: sha256sum sapf-cli-mcp_* > SHA256SUMS && cat SHA256SUMS
+      - name: SBOM (SPDX JSON)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: out/sapf-cli-mcp.spdx.json
+          upload-artifact: false
+      - name: install scanners and run ALL gates on the tree, history and the release artefacts
+        env:
+          SAPF_GATES_DENYLIST: ${{ secrets.SAPF_GATES_DENYLIST }}
+          GATES_REQUIRE_PRIVATE: "1"
+          GATES_STRICT: "1"
+        run: |
+          set -euo pipefail
+          GL=8.30.1; TH=3.101.0
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GL}/gitleaks_${GL}_linux_x64.tar.gz" -o gl.tgz
+          curl -sSfL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TH}/trufflehog_${TH}_linux_amd64.tar.gz" -o th.tgz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
+          echo "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67  th.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks; tar -xzf th.tgz trufflehog; rm -f gl.tgz th.tgz
+          sudo install gitleaks trufflehog /usr/local/bin/; rm -f gitleaks trufflehog
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install github.com/google/go-licenses/v2@v2.0.1
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          scripts/gates/run-all.sh --artifacts out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release-files, path: out/*, if-no-files-found: error }
+  publish:
+    # DISABLED until the owner enables it: set repository variable RELEASE_PUBLISH_ENABLED=true and create the
+    # protected environment "release" with required reviewers. Never runs on workflow_dispatch.
+    needs: finalize
+    if: ${{ vars.RELEASE_PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release-files, path: out }
+      - name: create draft release (no third-party action; uses the built-in gh CLI and GITHUB_TOKEN)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes

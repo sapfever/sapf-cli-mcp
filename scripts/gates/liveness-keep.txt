@@ -1,0 +1,1 @@
+# Exported APIs the closed dashboard needs (substring match against deadcode output). Format: symbol<TAB>reason

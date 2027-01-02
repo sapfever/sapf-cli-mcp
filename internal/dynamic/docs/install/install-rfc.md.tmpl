@@ -1,0 +1,66 @@
+# Install the SAP backend over RFC (manual)
+
+For SAP ECC, S/4HANA on-premise and SAP S/4HANA Cloud Private Edition (marketed as SAP Cloud ERP Private). {{len .Objects}} objects, created in the order below. This is the manual version of `sapf-cli install --transport rfc`; use the command when you can (`sapf-cli install --help`), and this page when you cannot, or want to check what it does.
+
+RFC is not available on S/4HANA Cloud Public Edition. Use `install-http-public` there.
+
+{{template "source-note" .}}
+
+## What you install
+
+{{template "objects" .}}
+Besides these, the install creates the function group `ZMCP` (an empty shell that holds the function module).
+
+## Prerequisites
+
+- A SAP user with a developer key and the rights to create and activate repository objects (typically S_DEVELOP), in a system where you may create objects in the package you choose. For ADT steps the user also needs ADT access (typically S_ADT_RES) and `/sap/bc/adt` active.
+- A package. Use a transportable package if the objects must move through your landscape. `$TMP` is for a local trial: its objects cannot be transported.
+- The objects are cross-client repository objects. Install in a quiet window: overwriting active objects can interrupt calls that are running.
+- The user that sapf-cli connects with later needs RFC authorisation (S_RFC) for the function group `ZMCP`, and the rights the tools it runs need. Confirm the exact authorisation objects with your Basis team.
+- Or run the automatic install instead: `sapf-cli install --transport rfc --url https://<host>:<port> --user <user> --password <password> --package <package>`. It uses ADT REST on that URL.
+
+## Which SAP tool for which object
+
+Classic DDIC objects (structures, tables, table types) are created in SE11. The interface is created in ADT (SE24 also works). The classes use SE24 or ADT. The function group and the function module use SE37 or ADT. The automatic install uses ADT for everything.
+
+## Steps (in this order: later objects need earlier ones active)
+
+1. **`ZMCP_PARAM`** (SE11, structure). Create a structure with the fields in `sapf-cli docs source ZMCP_PARAM`. Activate.
+2. **`ZMCP_DATA_EXCHANGE`** (SE11, structure). Fields from `sapf-cli docs source ZMCP_DATA_EXCHANGE`. Activate. It is the outer envelope of the function module (command, data, and the paging fields).
+3. **`ZTT_ZMCP_PARAMS`** (SE11, table type). Line type = the structure `ZMCP_PARAM`, access type standard table, standard non-unique key. The source command prints the settings to enter. Activate, reopen it and confirm the line type shows `ZMCP_PARAM`.
+4. **`ZTT_ZMCP_DATA_EXCHANGE`** (SE11, table type). Line type = `ZMCP_DATA_EXCHANGE`, same settings. Activate and confirm the line type.
+5. **`ZIF_SAPFEVER_TOOL`** (ADT, interface). Paste `sapf-cli docs source ZIF_SAPFEVER_TOOL`, activate. It is the contract of a class tool (one method `execute` on `ZTT_ZMCP_PARAMS` and a table of `BAPIRET2`). Class tools are called by the name `ZIF_SAPFEVER_TOOL~EXECUTE`.
+6. **`ZMCP_PAGING`** (SE11, transparent table). Fields from `sapf-cli docs source ZMCP_PAGING`; delivery class A, data class APPL1. Activate. It backs the chunking of large RFC payloads. Optional: a secondary index on its TIMESTAMP field speeds up the clean-up of old rows (the automatic install does not create it).
+7. **`ZCL_SAPFEVER_MCP_UTIL`** (SE24 or ADT, global class, public, final). Paste the whole source of `sapf-cli docs source ZCL_SAPFEVER_MCP_UTIL` into the source editor (do not rebuild it method by method). Activate. It builds the JSON answers, collects messages, reads system information, and creates, updates and validates program tools.
+8. **Function group `ZMCP`** (SE37 or ADT). An empty group, in your package. A function group has no separate activation.
+9. **`ZBAPI_SAPFEVER_MCP_RFC`** (SE37 or ADT, function module in group `ZMCP`, processing type **Remote-Enabled Module**). `sapf-cli docs source ZBAPI_SAPFEVER_MCP_RFC` prints the classic SE37 text: a pseudo-comment interface block, then the body. The interface is: import `IT_DATA` of type `ZTT_ZMCP_DATA_EXCHANGE`; export `ET_DATA` of type `ZTT_ZMCP_DATA_EXCHANGE` and `ET_MESSAGES` of type `BAPIRET2_T`; all passed by value; no changing, tables or exceptions.
+   - In SE37: enter that interface by hand (pasting does not fill the parameter tabs), then paste the body below the pseudo-comment block and above `ENDFUNCTION`. Save, activate, reopen the attributes and confirm the processing type is still Remote-Enabled.
+   - In ADT: create the module in group `ZMCP` with processing type RFC, and replace the editor content with the modern form: the `FUNCTION zbapi_sapfever_mcp_rfc` header with the interface above, followed by the body. The automatic install builds exactly this form.
+
+## Verify
+
+1. Add the system to the configuration (host and sysnr, so RFC is used): `sapf-cli config add-system --name <NAME> --host <host> --sysnr <nn> --system-id <SID> --client <client> --user <user> --pass <password>`. An SDK build of sapf-cli is needed for RFC (`sapf-cli version` shows `RFC: SAP NW RFC SDK linked`).
+2. Run `sapf-cli system-info --system <NAME>`. It calls the function module and prints the system identity (system ID, client, release, user). That proves the function module, the class and the types are active and callable. If a component is missing, the error names it.
+3. Run `sapf-cli tool list --system <NAME>`; it lists the local tool records.
+
+## Common errors and fixes
+
+| Symptom | Cause and fix |
+|---|---|
+| `RFC support not built` | This sapf-cli is a `nosdk` build. Use an SDK build (`docs/install-sdk.md`) or the HTTP transport. |
+| Function module not found (FU_NOT_FOUND) | Step 9 is missing, inactive, or not in group `ZMCP`. |
+| Communication or logon failure | Host, system number, client or the user's password. The user needs S_RFC for group `ZMCP`. |
+| `ZMCP_PARAM structure not found` / `ZTT_ZMCP_PARAMS table type not found` | Steps 1 to 4 are missing or inactive. |
+| A table type with a generic line type | Open it in SE11 and set the line type to the structure; activate. |
+| The function module runs but calls fail in the class | Step 7 is inactive or was recreated method by method. Paste the full source and activate. |
+| Pasting the function module into ADT is rejected | Use the modern form (interface in the `FUNCTION` statement) and not the classic pseudo-comment block. |
+
+## Class tools on an RFC system
+
+A class tool (`ZCL_SF_<NAME>`, implementing `ZIF_SAPFEVER_TOOL`) is not created over RFC. A developer deploys the class by hand in ADT or SE24, then registers it with `sapf-cli tool import`. Over RFC, `sapf-cli tool create` authors program tools only.
+
+{{template "tools-note" .}}
+
+## Uninstall
+
+There is no uninstall command (`sapf-cli install --force` deletes and rebuilds the objects, for repair). To remove the backend by hand, delete in the reverse order: `ZBAPI_SAPFEVER_MCP_RFC`, function group `ZMCP`, `ZCL_SAPFEVER_MCP_UTIL`, `ZMCP_PAGING`, then `ZTT_ZMCP_DATA_EXCHANGE`, `ZMCP_DATA_EXCHANGE`. Delete `ZIF_SAPFEVER_TOOL`, `ZTT_ZMCP_PARAMS` and `ZMCP_PARAM` only if the system uses neither the HTTP install nor any class tool: they are shared, and a class that implements the interface blocks its deletion. Tools you deployed are separate objects and stay until you delete them.

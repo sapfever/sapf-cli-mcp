@@ -1,0 +1,5 @@
+# Template for scripts/gates/abap-framework-manifest.txt (Kai writes the real file; Rex + Priya review it).
+# One line per allowed file: "<sha256>  <repo-relative path>". Only the backend framework ABAP (backend/common, the RFC framework,
+# the onprem-private HTTP service) used by `sapf-cli install` and the docs. NEVER: tools, sapf-tools, rap, public cloud, tests,
+# backups, examples (the gate rejects those paths even if listed). Any change to a listed file changes its hash and FAILS the gate
+# until the manifest line is re-reviewed. Generate candidates with: scripts/gates/gen-abap-manifest.sh <dir>...

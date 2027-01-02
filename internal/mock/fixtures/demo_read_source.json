@@ -1,0 +1,44 @@
+{
+  "tool": {
+    "name": "demo_read_source",
+    "description": "Demo: return a placeholder text for an invented program (no real source).",
+    "category": "Demo",
+    "version": "1.0.0",
+    "program": "ZMOCK_DEMO_SOURCE",
+    "parameters": [
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "description": "Kind of object, for example program"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Object name"
+      },
+      {
+        "name": "with_info",
+        "type": "boolean",
+        "required": false,
+        "description": "Include object information"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "match": {
+        "kind": "program",
+        "name": "ZMOCK_HELLO"
+      },
+      "result": {
+        "DATA": [
+          "* Synthetic placeholder returned by the sapf-cli mock fixtures.",
+          "* No SAP source code is bundled with this project.",
+          "* Connect to a real system to read real sources."
+        ]
+      }
+    }
+  ]
+}
